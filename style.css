@@ -571,3 +571,68 @@ body {
 .role-row legend { float: left; margin-right: 18px; }
 .role-row label { cursor: pointer; }
 .role-row input { accent-color: var(--purple-700); }
+
+/* Mobile animation: the side curtain becomes a slanted top banner */
+@media (max-width: 720px) {
+  .auth-card .curved-shape {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    height: 220px;
+    border: 0;
+    transform: none;
+    background: linear-gradient(135deg, var(--purple-950), var(--purple-800));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 84%);
+    transition: clip-path 0.8s ease;
+  }
+  .auth-card.active .curved-shape {
+    transform: none;
+    clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%);
+  }
+  .auth-card .info-content {
+    display: flex;
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    height: 190px;
+    padding: 24px 28px 0;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .auth-card .info-content.login,
+  .auth-card.active .info-content.register { visibility: visible; }
+  .auth-card.active .info-content.login,
+  .auth-card:not(.active) .info-content.register { visibility: hidden; }
+  .info-content br { display: none; }
+  .info-content br + * { margin-left: 0.25em; }
+  .auth-card .form-box { padding-top: 232px !important; justify-content: flex-start; }
+
+  /* Replace the desktop transitions with quick staggered entrances */
+  .auth-card .anim {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  .auth-card:not(.active) :is(.form-box.login, .info-content.login) .anim,
+  .auth-card.active :is(.form-box.register, .info-content.register) .anim {
+    animation: mobile-in 0.5s ease backwards;
+  }
+  .auth-card .form-box form > :nth-child(1) { animation-delay: 0.08s !important; }
+  .auth-card .form-box form > :nth-child(2) { animation-delay: 0.16s !important; }
+  .auth-card .form-box form > :nth-child(3) { animation-delay: 0.24s !important; }
+  .auth-card .form-box form > :nth-child(4) { animation-delay: 0.32s !important; }
+  .auth-card .form-box form > :nth-child(5) { animation-delay: 0.4s !important; }
+  .auth-card .form-box form > :nth-child(n+6) { animation-delay: 0.48s !important; }
+}
+
+@keyframes mobile-in {
+  from { opacity: 0; translate: 40px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .auth-card .anim { animation: none !important; }
+  .auth-card .curved-shape { transition: none; }
+}
