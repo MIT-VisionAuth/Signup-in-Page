@@ -2,5 +2,7 @@
     "supabaseUrl": "https://lrfsxieiufqbaffllwny.supabase.co",
     "supabaseKey": "sb_publishable_gM7udafTBhkhKyHwQdRLYQ_FXDV546H",
     "allowedEmailDomain": "@mitaoe.ac.in",
-    "portalUrl": "../Registration-Portal/"
+    "portalUrl": "../Registration-Portal/",
+    "studentDashboardUrl": "../Student-Dashboard/",
+    "facultyDashboardUrl": "../Faculty-Dasboard/"
 }

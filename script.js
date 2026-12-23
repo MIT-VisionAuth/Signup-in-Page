@@ -55,6 +55,10 @@ function showToast(message) {
 
 // ---------- Supabase authentication ----------
 let portalUrl = '../Registration-Portal/';
+let studentUrl = '../Student-Dashboard/';
+let facultyUrl = '../Faculty-Dasboard/';
+// The role is set by an admin in app_metadata, which users cannot edit
+const openDashboard = (user) => location.replace(user.app_metadata.role === 'faculty' ? facultyUrl : studentUrl);
 const here = () => new URL('index.html', location.href).href;
 // Read any error Google/Supabase sent back before the client clears the address bar
 const urlError = new URLSearchParams(location.hash.slice(1) || location.search).get('error_description');
@@ -65,6 +69,8 @@ const ready = (async () => {
   const cfg = await (await fetch('./config.json', { cache: 'no-store' })).json();
   domain = cfg.allowedEmailDomain || domain;
   portalUrl = cfg.portalUrl || portalUrl;
+  studentUrl = cfg.studentDashboardUrl || studentUrl;
+  facultyUrl = cfg.facultyDashboardUrl || facultyUrl;
   // The login is stored per web address, so a portal elsewhere would bounce back forever
   if (new URL(portalUrl, location.href).origin !== location.origin) {
     showToast('Setup problem: the portal must be on the same domain as this page.');
@@ -77,10 +83,12 @@ const ready = (async () => {
     return;
   }
   // A stored login for a deleted account would bounce between the two pages
-  const { error } = await sb.auth.getUser();
+  // index.html?signout clears the stored login (useful until the dashboards have a button)
+  if (new URLSearchParams(location.search).has('signout')) return sb.auth.signOut({ scope: 'local' });
+  const { data: account, error } = await sb.auth.getUser();
   if (error) return sb.auth.signOut({ scope: 'local' });
 
-  location.replace(portalUrl);
+  openDashboard(account.user);
 })();
 ready.catch(() => showToast('Could not reach the sign-in service. Please refresh.'));
 
@@ -104,12 +112,12 @@ document.getElementById('loginForm').addEventListener('submit', (e) => {
   run(e.submitter, async () => {
     const id = val('loginUsername').toLowerCase();
     if (!id.includes('@') && !/^\d{12}$/.test(id)) throw new Error('Enter your 12-digit PRN or college email.');
-    const { error } = await sb.auth.signInWithPassword({
+    const { data, error } = await sb.auth.signInWithPassword({
       email: id.includes('@') ? id : id + domain,
       password: document.getElementById('loginPassword').value,
     });
     if (error) throw error;
-    location.replace(portalUrl);
+    openDashboard(data.user);
   });
 });
 
