@@ -21,7 +21,7 @@
         <form id="loginForm">
           <div class="input-box anim" style="--D:2; --S:19;">
             <input type="text" id="loginUsername" name="username" placeholder=" " required autocomplete="username" />
-            <label for="loginUsername">PRN or faculty ID</label>
+            <label for="loginUsername">PRN or email</label>
             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M20 21a8 8 0 0 0-16 0" />
               <circle cx="12" cy="7" r="4" />
@@ -40,6 +40,10 @@
           </div>
 
           <button type="submit" class="btn-submit anim" style="--D:4; --S:21;">Sign In</button>
+
+          <button type="button" class="btn-google anim" id="googleSignIn" style="--D:4; --S:21;">
+            <span class="g" aria-hidden="true">G</span> Sign in with Google
+          </button>
 
           <p class="switch-row anim" style="--D:5; --S:22;">
             Don't have an account?
@@ -88,7 +92,7 @@
           </div>
 
           <div class="input-box anim" style="--D:21; --S:4;">
-            <input type="password" id="regPassword" name="password" placeholder=" " required autocomplete="new-password" />
+            <input type="password" id="regPassword" name="password" placeholder=" " required autocomplete="new-password" minlength="8" />
             <label for="regPassword">Password</label>
             <button type="button" class="toggle-pw" data-target="regPassword" aria-label="Show password" aria-pressed="false">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -122,6 +126,7 @@
     <span id="toastText"></span>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

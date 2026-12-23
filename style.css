@@ -655,3 +655,9 @@ body {
   .auth-card .info-content.login,
   .auth-card .info-content.register { align-items: center; text-align: center; }
 }
+
+/* Google sign-in */
+.btn-google { width: 100%; height: 42px; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid rgba(85, 34, 156, 0.24); border-radius: 12px; background: var(--porcelain); color: var(--ink); font: 600 14px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+.btn-google .g { font-weight: 700; color: var(--purple-700); }
+.btn-google:hover { border-color: var(--purple-700); }
+.btn-google:focus-visible { outline: 2px solid var(--purple-700); outline-offset: 2px; }

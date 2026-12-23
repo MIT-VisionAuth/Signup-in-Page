@@ -53,27 +53,131 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
+// ---------- Supabase authentication ----------
+let portalUrl = '../Registration-Portal/';
+const here = () => new URL('index.html', location.href).href;
+// Read any error Google/Supabase sent back before the client clears the address bar
+const urlError = new URLSearchParams(location.hash.slice(1) || location.search).get('error_description');
+let domain = '@mitaoe.ac.in';
+let sb = null;
+
+const ready = (async () => {
+  const cfg = await (await fetch('./config.json', { cache: 'no-store' })).json();
+  domain = cfg.allowedEmailDomain || domain;
+  portalUrl = cfg.portalUrl || portalUrl;
+  // The login is stored per web address, so a portal elsewhere would bounce back forever
+  if (new URL(portalUrl, location.href).origin !== location.origin) {
+    showToast('Setup problem: the portal must be on the same domain as this page.');
+    throw new Error('portalUrl is on a different origin');
+  }
+  sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+  const { data } = await sb.auth.getSession();
+  if (!data.session) {
+    if (urlError) showToast(urlError);
+    return;
+  }
+  // A stored login for a deleted account would bounce between the two pages
+  const { error } = await sb.auth.getUser();
+  if (error) return sb.auth.signOut({ scope: 'local' });
+
+  location.replace(portalUrl);
+})();
+ready.catch(() => showToast('Could not reach the sign-in service. Please refresh.'));
+
+const val = (id) => document.getElementById(id).value.trim();
+const isFaculty = () => registerForm.elements.role.value === 'faculty';
+
+async function run(button, task) {
+  button.disabled = true;
+  try {
+    await ready;
+    await task();
+  } catch (err) {
+    showToast(err.message || 'Something went wrong. Please try again.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 document.getElementById('loginForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const user = document.getElementById('loginUsername').value.trim();
-  showToast(`Demo only: no server connected, so ${user} was not verified.`);
-  e.target.reset();
+  run(e.submitter, async () => {
+    const id = val('loginUsername').toLowerCase();
+    if (!id.includes('@') && !/^\d{12}$/.test(id)) throw new Error('Enter your 12-digit PRN or college email.');
+    const { error } = await sb.auth.signInWithPassword({
+      email: id.includes('@') ? id : id + domain,
+      password: document.getElementById('loginPassword').value,
+    });
+    if (error) throw error;
+    location.replace(portalUrl);
+  });
 });
 
-document.getElementById('registerForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const user = document.getElementById('regUsername').value.trim();
-  showToast(`Demo only: no account was saved for ${user}.`);
-  e.target.reset();
-  setTimeout(() => setAuthMode(false), 700);
+document.getElementById('googleSignIn').addEventListener('click', (e) => {
+  run(e.currentTarget, async () => {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: here(), queryParams: { hd: domain.slice(1), prompt: 'select_account' } },
+    });
+    if (error) throw error;
+  });
 });
 
-// The ID label follows the selected role
-const regIdLabel = document.getElementById('regIdLabel');
 const registerForm = document.getElementById('registerForm');
+const regIdLabel = document.getElementById('regIdLabel');
+const regEmail = document.getElementById('regEmail');
+const regUsername = document.getElementById('regUsername');
+
+// Students: the email is always PRN + college domain
+function syncEmail() {
+  regEmail.readOnly = !isFaculty();
+  if (isFaculty()) return;
+  regUsername.value = regUsername.value.replace(/\D/g, '').slice(0, 12);
+  regEmail.value = regUsername.value ? regUsername.value + domain : '';
+}
+regUsername.addEventListener('input', syncEmail);
 registerForm.addEventListener('change', (e) => {
-  if (e.target.name === 'role') {
-    regIdLabel.textContent = e.target.value === 'faculty' ? 'Faculty ID' : 'PRN';
-  }
+  if (e.target.name !== 'role') return;
+  regIdLabel.textContent = isFaculty() ? 'Faculty ID' : 'PRN';
+  regUsername.value = '';
+  regEmail.value = '';
+  syncEmail();
 });
-registerForm.addEventListener('reset', () => { regIdLabel.textContent = 'PRN'; });
+registerForm.addEventListener('reset', () => {
+  regIdLabel.textContent = 'PRN';
+  regEmail.readOnly = true;
+});
+regEmail.readOnly = true;
+
+registerForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    if (isFaculty()) throw new Error('The faculty portal is not built yet.');
+    const prn = val('regUsername');
+    if (!/^\d{12}$/.test(prn)) throw new Error('PRN must be exactly 12 digits.');
+    const { data, error } = await sb.auth.signUp({
+      email: prn + domain,
+      password: document.getElementById('regPassword').value,
+      // "student_name" is our own key, so Google sign-in does not overwrite it
+      options: { data: { student_name: val('regName') }, emailRedirectTo: here() },
+    });
+    if (error) throw error;
+    if (data.session) {
+      const { error: mailError } = await sb.auth.signInWithOtp({
+        email: prn + domain,
+        options: { shouldCreateUser: false, emailRedirectTo: new URL('verify.html', new URL(portalUrl, location.href)).href },
+      });
+      // The portal shows this message
+      sessionStorage.setItem('va-mail', mailError
+        ? 'Could not send the verification link. Tap Verify to try again.'
+        : 'Verification link sent to ' + prn + domain);
+      return location.replace(portalUrl);
+    }
+    if (data.user && data.user.identities && !data.user.identities.length) {
+      throw new Error('An account already exists for this PRN. Please sign in.');
+    }
+    registerForm.reset();
+    setAuthMode(false);
+    showToast('Account created. Please sign in.');
+  });
+});
