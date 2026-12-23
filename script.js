@@ -133,29 +133,33 @@ document.getElementById('googleSignIn').addEventListener('click', (e) => {
 
 const registerForm = document.getElementById('registerForm');
 const regIdLabel = document.getElementById('regIdLabel');
-const regEmail = document.getElementById('regEmail');
 const regUsername = document.getElementById('regUsername');
+const regPassword = document.getElementById('regPassword');
+const pwRules = document.querySelectorAll('#pwRules li');
 
-// Students: the email is always PRN + college domain
-function syncEmail() {
-  regEmail.readOnly = !isFaculty();
-  if (isFaculty()) return;
-  regUsername.value = regUsername.value.replace(/\D/g, '').slice(0, 12);
-  regEmail.value = regUsername.value ? regUsername.value + domain : '';
-}
-regUsername.addEventListener('input', syncEmail);
+// Same rules and order as the Supabase setting and the checklist in index.html
+const PASSWORD_RULES = [
+  [(pw) => pw.length >= 8, '8 characters'],
+  [(pw) => /[a-z]/.test(pw), 'a lowercase letter'],
+  [(pw) => /[A-Z]/.test(pw), 'an uppercase letter'],
+  [(pw) => /[0-9]/.test(pw), 'a digit'],
+  [(pw) => /[!@#$%^&*()_+\-=\[\]{};'\\:"|<>?,./`~]/.test(pw), 'a symbol'],
+];
+const missingFromPassword = (pw) => PASSWORD_RULES.filter(([ok]) => !ok(pw)).map(([, label]) => label);
+const paintRules = (pw) => pwRules.forEach((li, i) => li.classList.toggle('met', PASSWORD_RULES[i][0](pw)));
+regPassword.addEventListener('input', () => paintRules(regPassword.value));
+regUsername.addEventListener('input', () => {
+  if (!isFaculty()) regUsername.value = regUsername.value.replace(/\D/g, '').slice(0, 12);
+});
 registerForm.addEventListener('change', (e) => {
   if (e.target.name !== 'role') return;
   regIdLabel.textContent = isFaculty() ? 'Faculty ID' : 'PRN';
   regUsername.value = '';
-  regEmail.value = '';
-  syncEmail();
 });
 registerForm.addEventListener('reset', () => {
   regIdLabel.textContent = 'PRN';
-  regEmail.readOnly = true;
+  paintRules('');
 });
-regEmail.readOnly = true;
 
 registerForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -163,6 +167,11 @@ registerForm.addEventListener('submit', (e) => {
     if (isFaculty()) throw new Error('The faculty portal is not built yet.');
     const prn = val('regUsername');
     if (!/^\d{12}$/.test(prn)) throw new Error('PRN must be exactly 12 digits.');
+    const missing = missingFromPassword(regPassword.value);
+    if (missing.length) throw new Error('Password needs ' + missing.join(', ') + '.');
+    if (regPassword.value !== document.getElementById('regConfirm').value) {
+      throw new Error('Passwords do not match.');
+    }
     const { data, error } = await sb.auth.signUp({
       email: prn + domain,
       password: document.getElementById('regPassword').value,
@@ -184,8 +193,7 @@ registerForm.addEventListener('submit', (e) => {
     if (data.user && data.user.identities && !data.user.identities.length) {
       throw new Error('An account already exists for this PRN. Please sign in.');
     }
-    registerForm.reset();
-    setAuthMode(false);
-    showToast('Account created. Please sign in.');
+    // No session means Supabase is still set to confirm emails before login
+    showToast('Setup needed: turn off "Confirm email" in Supabase, delete this user and try again.');
   });
 });
