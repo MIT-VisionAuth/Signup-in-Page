@@ -62,6 +62,8 @@ const openDashboard = (user) => location.replace(user.app_metadata.role === 'fac
 const here = () => new URL('index.html', location.href).href;
 // Read any error Google/Supabase sent back before the client clears the address bar
 const urlError = new URLSearchParams(location.hash.slice(1) || location.search).get('error_description');
+// True only when the browser has just come back from Google sign-in
+const fromGoogle = new URLSearchParams(location.hash.slice(1)).has('access_token');
 let domain = '@mitaoe.ac.in';
 let sb = null;
 
@@ -88,7 +90,8 @@ const ready = (async () => {
   const { data: account, error } = await sb.auth.getUser();
   if (error) return sb.auth.signOut({ scope: 'local' });
 
-  openDashboard(account.user);
+  // A saved login alone must not pull the user away from this page
+  if (fromGoogle) openDashboard(account.user);
 })();
 ready.catch(() => showToast('Could not reach the sign-in service. Please refresh.'));
 
