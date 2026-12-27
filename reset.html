@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIT-VisionAuth: Reset password</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: #f3f2f7;
+      color: #241a3d;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    main {
+      width: min(400px, 100%);
+      background: #fff;
+      border: 1px solid #d9d7e2;
+      border-top: 4px solid #55229c;
+      border-radius: 16px;
+      padding: 28px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 24px;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      margin-top: 4px;
+      padding: 10px;
+      border: 1px solid #86819a;
+      border-radius: 10px;
+      font: inherit;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: #55229c;
+      color: #fff;
+      font: 600 15px inherit;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+    }
+
+    #msg {
+      min-height: 1.4em;
+      font-size: 14px;
+    }
+
+    a {
+      color: #55229c;
+    }
+
+    [hidden] {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1 id="title">Reset password</h1>
+    <form id="request">
+      <p>We will email a reset link to your college address.</p>
+      <label>PRN<input id="prn" inputmode="numeric" maxlength="12" required autocomplete="username" /></label>
+      <label>Registered mobile number<input id="mobile" type="tel" required autocomplete="tel" /></label>
+      <button>Send reset link</button>
+    </form>
+    <form id="update" hidden>
+      <label>New password<input id="pw" type="password" required autocomplete="new-password" /></label>
+      <label>Confirm new password<input id="pw2" type="password" required autocomplete="new-password" /></label>
+      <p>At least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.</p>
+      <button>Save new password</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <a href="index.html?signout">Back to Sign In</a>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="reset.js"></script>
+</body>
+
+</html>

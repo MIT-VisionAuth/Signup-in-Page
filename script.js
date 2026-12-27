@@ -62,8 +62,6 @@ const openDashboard = (user) => location.replace(user.app_metadata.role === 'fac
 const here = () => new URL('index.html', location.href).href;
 // Read any error Google/Supabase sent back before the client clears the address bar
 const urlError = new URLSearchParams(location.hash.slice(1) || location.search).get('error_description');
-// True only when the browser has just come back from Google sign-in
-const fromGoogle = new URLSearchParams(location.hash.slice(1)).has('access_token');
 let domain = '@mitaoe.ac.in';
 let sb = null;
 
@@ -91,7 +89,6 @@ const ready = (async () => {
   if (error) return sb.auth.signOut({ scope: 'local' });
 
   // A saved login alone must not pull the user away from this page
-  if (fromGoogle) openDashboard(account.user);
 })();
 ready.catch(() => showToast('Could not reach the sign-in service. Please refresh.'));
 
@@ -115,24 +112,26 @@ document.getElementById('loginForm').addEventListener('submit', (e) => {
   run(e.submitter, async () => {
     const id = val('loginUsername').toLowerCase();
     if (!id.includes('@') && !/^\d{12}$/.test(id)) throw new Error('Enter your 12-digit PRN or college email.');
+    const email = id.includes('@') ? id : id + domain;
     const { data, error } = await sb.auth.signInWithPassword({
-      email: id.includes('@') ? id : id + domain,
+      email,
       password: document.getElementById('loginPassword').value,
     });
-    if (error) throw error;
+    if (error) {
+      if (/banned/i.test(error.message)) throw new Error('Account locked. Try again after 1 hour.');
+      if (!/invalid login credentials/i.test(error.message)) throw error;
+      // 3 wrong passwords lock the account (see account-security.sql)
+      const { data: left, error: countError } = await sb.rpc('record_failed_login', { p_email: email });
+      if (countError) throw error;
+      throw new Error(left ? `Wrong password. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Account locked. Try again after 1 hour.');
+    }
+    await sb.rpc('clear_failed_logins');
+    // Accounts made by the college must replace the default password first
+    if (data.user.app_metadata?.must_change_password) return location.assign('reset.html?first=1');
     openDashboard(data.user);
   });
 });
 
-document.getElementById('googleSignIn').addEventListener('click', (e) => {
-  run(e.currentTarget, async () => {
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: here(), queryParams: { hd: domain.slice(1), prompt: 'select_account' } },
-    });
-    if (error) throw error;
-  });
-});
 
 const registerForm = document.getElementById('registerForm');
 const regIdLabel = document.getElementById('regIdLabel');
