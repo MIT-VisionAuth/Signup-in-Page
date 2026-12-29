@@ -56,9 +56,14 @@ function showToast(message) {
 // ---------- Supabase authentication ----------
 let portalUrl = '../Registration-Portal/';
 let studentUrl = '../Student-Dashboard/';
-let facultyUrl = '../Faculty-Dasboard/';
+let facultyUrl = '../Faculty-Dashboard/';
 // The role is set by an admin in app_metadata, which users cannot edit
-const openDashboard = (user) => location.replace(user.app_metadata.role === 'faculty' ? facultyUrl : studentUrl);
+const facultyFormUrl = () => new URL('faculty.html', new URL(portalUrl, location.href)).href;
+const openDashboard = (user) => {
+  if (user.app_metadata.role === 'faculty') return location.replace(facultyUrl);
+  // Faculty not yet approved by an admin (non-PRN email) go to their registration form
+  location.replace(/^\d+@/.test(user.email) ? studentUrl : facultyFormUrl());
+};
 const here = () => new URL('index.html', location.href).href;
 // Read any error Google/Supabase sent back before the client clears the address bar
 const urlError = new URLSearchParams(location.hash.slice(1) || location.search).get('error_description');
@@ -155,7 +160,7 @@ regUsername.addEventListener('input', () => {
 });
 registerForm.addEventListener('change', (e) => {
   if (e.target.name !== 'role') return;
-  regIdLabel.textContent = isFaculty() ? 'Faculty ID' : 'PRN';
+  regIdLabel.textContent = isFaculty() ? 'College email' : 'PRN';
   regUsername.value = '';
 });
 registerForm.addEventListener('reset', () => {
@@ -166,16 +171,20 @@ registerForm.addEventListener('reset', () => {
 registerForm.addEventListener('submit', (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    if (isFaculty()) throw new Error('The faculty portal is not built yet.');
-    const prn = val('regUsername');
-    if (!/^\d{12}$/.test(prn)) throw new Error('PRN must be exactly 12 digits.');
+    const faculty = isFaculty();
+    const id = val('regUsername').toLowerCase();
+    if (faculty) {
+      if (!id.endsWith(domain) || /^\d+@/.test(id)) throw new Error('Enter your faculty email ending in ' + domain);
+    } else if (!/^\d{12}$/.test(id)) throw new Error('PRN must be exactly 12 digits.');
+    const email = faculty ? id : id + domain;
+    const nextUrl = faculty ? facultyFormUrl() : portalUrl;
     const missing = missingFromPassword(regPassword.value);
     if (missing.length) throw new Error('Password needs ' + missing.join(', ') + '.');
     if (regPassword.value !== document.getElementById('regConfirm').value) {
       throw new Error('Passwords do not match.');
     }
     const { data, error } = await sb.auth.signUp({
-      email: prn + domain,
+      email,
       password: document.getElementById('regPassword').value,
       // "student_name" is our own key, so Google sign-in does not overwrite it
       options: { data: { student_name: val('regName') }, emailRedirectTo: here() },
@@ -183,17 +192,17 @@ registerForm.addEventListener('submit', (e) => {
     if (error) throw error;
     if (data.session) {
       const { error: mailError } = await sb.auth.signInWithOtp({
-        email: prn + domain,
+        email,
         options: { shouldCreateUser: false, emailRedirectTo: new URL('verify.html', new URL(portalUrl, location.href)).href },
       });
       // The portal shows this message
       sessionStorage.setItem('va-mail', mailError
         ? 'Could not send the verification link. Tap Verify to try again.'
-        : 'Verification link sent to ' + prn + domain);
-      return location.replace(portalUrl);
+        : 'Verification link sent to ' + email);
+      return location.replace(nextUrl);
     }
     if (data.user && data.user.identities && !data.user.identities.length) {
-      throw new Error('An account already exists for this PRN. Please sign in.');
+      throw new Error('An account already exists for this ID. Please sign in.');
     }
     // No session means Supabase is still set to confirm emails before login
     showToast('Setup needed: turn off "Confirm email" in Supabase, delete this user and try again.');

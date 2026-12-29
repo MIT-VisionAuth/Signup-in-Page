@@ -4,5 +4,5 @@
     "allowedEmailDomain": "@mitaoe.ac.in",
     "portalUrl": "../Registration-Portal/",
     "studentDashboardUrl": "../Student-Dashboard/",
-    "facultyDashboardUrl": "../Faculty-Dasboard/"
+    "facultyDashboardUrl": "../Faculty-Dashboard/"
 }
